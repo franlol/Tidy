@@ -191,11 +191,22 @@ local function FlatStates(b, s, keepArt)
     if b.GetCheckedTexture then Hide(s, b:GetCheckedTexture()) end
 end
 
+-- only texture objects count: some bag addons keep the icon's file ID in
+-- f.icon next to the real texture in f.Icon
+local function IsTexture(t)
+    return type(t) == "table" and t.SetTexCoord ~= nil
+end
+
 local function IconOf(f)
-    local icon = f.icon or f.Icon or f.IconTexture
-    if icon then return icon end
+    for _, key in ipairs({ "icon", "Icon", "IconTexture" }) do
+        if IsTexture(f[key]) then return f[key] end
+    end
     local name = f.GetName and f:GetName()
-    return name and (_G[name .. "Icon"] or _G[name .. "IconTexture"])
+    if not name then return end
+    for _, suffix in ipairs({ "Icon", "IconTexture" }) do
+        local t = _G[name .. suffix]
+        if IsTexture(t) then return t end
+    end
 end
 
 local function GetSkin(f, icon, kind, cat)
