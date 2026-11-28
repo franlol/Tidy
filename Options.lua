@@ -107,15 +107,8 @@ local function BuildGeneral(container)
     local gen = page:Add(1, UI.Card(page.content, L["Action bars"],
         L["Replaces Blizzard's action bars."]))
     gen:Add(UI.Switch(gen, L["Enabled"], function() return ns.P.bars.enabled end, function(v)
-        local was = ns.barsActive
         ns.P.bars.enabled = v
         ns.SetBarsActive(v)
-        -- Blizzard only puts its bars exactly where Edit Mode has them
-        -- after a reload
-        if was and not v then
-            UI.Dialog(L["Blizzard's bars go back to their exact places after reloading the interface. Reload now?"],
-                L["Reload"], ReloadUI, L["Later"])
-        end
     end))
 
     -- unlocking and keybinding mode: the buttons in the window header

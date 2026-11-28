@@ -757,8 +757,8 @@ function ns.ReleaseHolder(id)
     end
     EmptiedMouse(def, true)
     -- Blizzard's own layout code (Edit Mode, bar layouts) is not called
-    -- from here: run by Tidy it would leave Edit Mode tainted. Blizzard
-    -- lays everything out again on its own after a reload.
+    -- from here: run by Tidy it would leave Edit Mode tainted. The frames
+    -- already have their own points back.
 end
 
 -- Whether Tidy's bag holder lays the bags out now
