@@ -385,10 +385,135 @@ local function TotemSlots()
     end
 end
 
+-------------------------------------------------------------------------------
+-- Totem menus (Blizzard's flyout) with the square look: a flat panel
+-- instead of its art, its spell buttons like the square icons, and flat
+-- arrows on the open / close buttons. Blizzard still opens, fills and
+-- closes them; Tidy only changes how its pieces look, and gives the look
+-- back when the square look is turned off.
+-------------------------------------------------------------------------------
+local flats = {} -- frame -> { bg, edges, hover, arrow, hidden, opts }
+
+-- Arrow: two 2 px bars, "^" (up) or "v" (down)
+local function Arrow(parent, up)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(10, 6)
+    f:SetPoint("CENTER")
+    f.bars = {}
+    for i, x in ipairs({ -2, 2 }) do
+        local t = f:CreateTexture(nil, "OVERLAY")
+        t:SetSize(6.4, 2)
+        t:SetPoint("CENTER", x, 0)
+        local rising = (i == 1) == up -- left bar of "^" and right bar of "v" rise
+        t:SetRotation(math.rad(rising and 45 or -45))
+        f.bars[i] = t
+    end
+    return f
+end
+
+-- opts: plate (background and border), panel (opaque background),
+-- hover (flat hover), arrow ("up" / "down"), art (Blizzard regions to hide)
+local function Flat(f, opts)
+    local r = flats[f]
+    if not r then
+        r = { opts = opts, hidden = {}, edges = {} }
+        if opts.plate then
+            r.bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+            r.bg:SetAllPoints(f)
+            for side in pairs(EDGES) do r.edges[side] = f:CreateTexture(nil, "BACKGROUND", nil, -7) end
+        end
+        if opts.hover then
+            r.hover = f:CreateTexture(nil, "HIGHLIGHT")
+            r.hover:SetAllPoints(f)
+        end
+        if opts.arrow then r.arrow = Arrow(f, opts.arrow == "up") end
+        flats[f] = r
+    end
+    r.off = nil
+    for _, region in ipairs(opts.art(f)) do
+        if region and region.SetAlpha then
+            if r.hidden[region] == nil then r.hidden[region] = region:GetAlpha() end
+            if region:GetAlpha() ~= 0 then region:SetAlpha(0) end
+        end
+    end
+    local n, c, b = O.size, O.color, O.background
+    if r.bg then
+        r.bg:SetColorTexture(b.r, b.g, b.b, opts.panel and math.max(b.a or 1, 0.85) or (b.a or 1))
+        r.bg:Show()
+        for side, e in pairs(r.edges) do
+            local d = EDGES[side]
+            e:ClearAllPoints()
+            SetPoint(e, d[1], f, d[2], d[3] * n, d[4] * n)
+            SetPoint(e, d[5], f, d[6], d[7] * n, d[8] * n)
+            e:SetColorTexture(c.r, c.g, c.b, c.a or 1)
+            e:SetShown(n > 0)
+        end
+    end
+    if r.hover then
+        local h = O.hoverColor
+        r.hover:SetColorTexture(h.r, h.g, h.b, h.a or 1)
+        r.hover:SetAlpha(O.hoverShow and 1 or 0)
+    end
+    if r.arrow then
+        r.arrow:Show()
+        for _, t in ipairs(r.arrow.bars) do t:SetColorTexture(1, 1, 1, 0.9) end
+    end
+end
+
+local function Unflat(f)
+    local r = flats[f]
+    if not r or r.off then return end
+    r.off = true
+    if r.bg then r.bg:Hide() end
+    for _, e in pairs(r.edges) do e:Hide() end
+    if r.hover then r.hover:SetAlpha(0) end
+    if r.arrow then r.arrow:Hide() end
+    for region, a in pairs(r.hidden) do region:SetAlpha(a) end
+    wipe(r.hidden)
+end
+
+local function Highlight(f) return { f:GetHighlightTexture() } end
+local MENU = { plate = true, panel = true, art = function(f) return { f.top, f.middle } end }
+local MENU_BUTTON = { plate = true, hover = true, art = Highlight }
+local OPEN = { plate = true, hover = true, arrow = "up",
+    art = function(f) return { f.normalTexture, f:GetHighlightTexture() } end }
+local CLOSE = { hover = true, arrow = "down",
+    art = function(f) return { f.normalTexture, f:GetHighlightTexture() } end }
+
+-- The menu's spell buttons: Blizzard sets their icon (and its full crop)
+-- each time it fills the menu, so the crop is redone after it. The first
+-- one of a totem menu ("no totem") shows the empty slot picture, a part
+-- of a bigger texture: its crop is Blizzard's.
+local function MenuButtons(on)
+    for _, b in ipairs((MultiCastFlyoutFrame and MultiCastFlyoutFrame.buttons) or {}) do
+        if on then
+            Flat(b, MENU_BUTTON)
+            if b.icon and b.spellId and b.spellId ~= 0 then Zoom(b.icon) end
+        else
+            Unflat(b)
+            if b.icon and b.spellId and b.spellId ~= 0 then b.icon:SetTexCoord(0, 1, 0, 1) end
+        end
+    end
+end
+
+local function SkinTotemMenus()
+    if not MultiCastFlyoutFrame then return end
+    local on = On("actionbars")
+    local pieces = { [MultiCastFlyoutFrame] = MENU, [MultiCastFlyoutFrameOpenButton] = OPEN,
+        [MultiCastFlyoutFrameCloseButton] = CLOSE }
+    for f, opts in pairs(pieces) do
+        if f then
+            if on then Flat(f, opts) else Unflat(f) end
+        end
+    end
+    MenuButtons(on)
+end
+
 local function SkinTotemBar()
     if not MultiCastActionBarFrame then return end
     for _, n in ipairs(TOTEM_BUTTONS) do TotemArt(_G[n]) end
     TotemSlots()
+    SkinTotemMenus()
 end
 
 local classicActionHook, labHooked
@@ -657,6 +782,7 @@ function ns.ApplyIcons()
             end
         end
     end
+    SkinTotemMenus()
 end
 
 -- A place was turned on or off: style what is on screen / give back
@@ -694,6 +820,10 @@ ns.Module(function()
         for _, fn in ipairs({ "MultiCastActionButton_Update", "MultiCastSummonSpellButton_Update",
             "MultiCastRecallSpellButton_Update" }) do
             if type(_G[fn]) == "function" then hooksecurefunc(fn, TotemArt) end
+        end
+        -- its menus: filled (new buttons, icons set) or the open arrow shown
+        for _, fn in ipairs({ "MultiCastFlyoutFrame_ToggleFlyout", "MultiCastFlyoutFrameOpenButton_Show" }) do
+            if type(_G[fn]) == "function" then hooksecurefunc(fn, SkinTotemMenus) end
         end
         for i = 1, 12 do
             local b = _G["MultiCastActionButton" .. i]
