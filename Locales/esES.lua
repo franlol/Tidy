@@ -281,6 +281,7 @@ ns.translations.esES = {
     ["Micro menu"] = "Micromenú",
     ["Bags"] = "Bolsas",
     ["XP / reputation"] = "PX / reputación",
+    ["Totem bar"] = "Barra de tótems",
     ["Extra button"] = "Botón extra",
     ["Leave vehicle"] = "Salir del vehículo",
     ["Queue status"] = "Estado de cola",

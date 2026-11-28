@@ -1,14 +1,14 @@
 -------------------------------------------------------------------------------
 -- Tidy - Holders for the rest of Blizzard's bars
--- Pet bar, stance bar, micro menu, bags, XP/reputation, extra button, leave
--- vehicle and queue status. Native and light: Blizzard's own buttons and
+-- Pet bar, stance bar, totem bar, micro menu, bags, XP/reputation, extra
+-- button, leave vehicle and queue status. Native and light: Blizzard's own buttons and
 -- frames keep working as always (events, updates, clicks); Tidy only moves
 -- them into its own frame ("holder"), which is moved, snapped, scaled and
 -- selected exactly like the action bars (see Bars.lua).
 --   * button groups (pet, stance, micro, bags): Tidy lays the buttons out
 --     in rows with a padding
---   * single frames (XP, extra, vehicle, queue): the frame sits in the
---     holder; when Blizzard re-anchors it, it is put back
+--   * single frames (XP, totems, extra, vehicle, queue): the frame sits in
+--     the holder; when Blizzard re-anchors it, it is put back
 -- Everything taken is remembered and given back when the bars are turned
 -- off, without a reload.
 -------------------------------------------------------------------------------
@@ -17,9 +17,9 @@ local _, ns = ...
 local L = ns.L
 local bars = ns.bars
 
-ns.HOLDER_IDS = { "pet", "stance", "micro", "bags", "status", "extra", "vehicle", "queue" }
+ns.HOLDER_IDS = { "pet", "stance", "totem", "micro", "bags", "status", "extra", "vehicle", "queue" }
 local NAMES = {
-    pet = "Pet bar", stance = "Stance bar", micro = "Micro menu", bags = "Bags",
+    pet = "Pet bar", stance = "Stance bar", totem = "Totem bar", micro = "Micro menu", bags = "Bags",
     status = "XP / reputation", extra = "Extra button", vehicle = "Leave vehicle", queue = "Queue status",
 }
 function ns.HolderName(id) return L[NAMES[id]] end
@@ -58,6 +58,16 @@ local DEFS = {
         "CharacterBag1Slot", "CharacterBag0Slot", "MainMenuBarBackpackButton", "KeyRingButton" },
         padding = 2, packShown = true,
         emptied = { { "BagsBar", "BorderArt" }, { "BagsBar", "BackgroundArt" } } },
+    -- Shaman totem bar: Blizzard's whole frame (call button, one slot per
+    -- element with its totem menu, the three pages, recall button). It shows
+    -- and hides itself and lays its buttons out on every update; the holder
+    -- fits what is shown (fit), and the frame's own empty area takes no
+    -- mouse meanwhile (emptiedFrame)
+    totem = { frame = "MultiCastActionBarFrame", class = "SHAMAN", secure = true, sample = "totems",
+        emptiedFrame = "MultiCastActionBarFrame", update = "MultiCastActionBarFrame_Update",
+        fit = { "MultiCastSummonSpellButton", "MultiCastSlotButton1", "MultiCastSlotButton2",
+            "MultiCastSlotButton3", "MultiCastSlotButton4", "MultiCastRecallSpellButton" },
+        size = { 150, 36 }, visibility = HIDE_IN_VEHICLE .. "show" },
     status = { frame = "StatusTrackingBarManager", width = true, sample = "bar" },
     extra = { frame = ExtraAbilityContainer and "ExtraAbilityContainer" or "ExtraActionBarFrame", secure = true, size = { 128, 128 },
         sample = "Interface\\Icons\\INV_Misc_QuestionMark", sampleSize = 0.45 },
@@ -160,6 +170,7 @@ end
 
 local function Exists(id)
     local def = DEFS[id]
+    if def.class and select(2, UnitClass("player")) ~= def.class then return false end
     if def.group then return #GroupButtons(def) > 0 end
     return Content(def) ~= nil
 end
@@ -203,9 +214,26 @@ local function ClassIcon()
     return QUESTION
 end
 
+-- Blizzard's empty totem slots (earth, fire, water, air: its order on the
+-- bar), from its own totem bar art
+local TOTEM_ART = "Interface\\Buttons\\UI-TotemBar"
+local TOTEM_SLOTS = {
+    { 66 / 128, 96 / 128, 3 / 256, 33 / 256 },
+    { 67 / 128, 97 / 128, 100 / 256, 130 / 256 },
+    { 39 / 128, 69 / 128, 209 / 256, 239 / 256 },
+    { 66 / 128, 96 / 128, 36 / 256, 66 / 256 },
+}
+-- Blizzard's totem bar measures: button size, gap, and its edge
+local TOTEM_BUTTON, TOTEM_GAP, TOTEM_EDGE = 30, 8, 3
+
 -- What a bar's samples show: a list of { tex, coords } (or "bar")
 local function SampleSources(def)
     if def.sample == "bar" then return { "bar" } end
+    if def.sample == "totems" then
+        local list = {}
+        for i, c in ipairs(TOTEM_SLOTS) do list[i] = { tex = TOTEM_ART, coords = c } end
+        return list
+    end
     if def.sample == "stance" then
         -- the forms the class has (learned or not yet), else the class icon
         local list = {}
@@ -474,6 +502,52 @@ local function LayoutFrame(h, c, def, f)
     h:SetSize(math.max(1, w or 1), math.max(1, hh or 1))
 end
 
+-- A frame bigger than what it shows (totem bar: 230 px wide whatever
+-- the number of slots): the holder takes the size of the parts shown
+-- (def.fit) plus Blizzard's edge, and the frame is placed so they sit
+-- inside it. Nothing shown yet: the fixed size.
+local function LayoutFit(h, def, f)
+    busy = true
+    Clear(f)
+    Point(f, "BOTTOMLEFT", h, "BOTTOMLEFT")
+    busy = nil
+    local fl, fb = f:GetLeft(), f:GetBottom()
+    local l, r, b, t
+    if f:IsShown() and fl and fb then
+        for _, name in ipairs(def.fit) do
+            local p = _G[name]
+            local pl = p and p:IsShown() and p:GetLeft()
+            if pl then
+                local pr, pb, pt = p:GetRight() - fl, p:GetBottom() - fb, p:GetTop() - fb
+                pl = pl - fl
+                l, r = l and math.min(l, pl) or pl, r and math.max(r, pr) or pr
+                b, t = b and math.min(b, pb) or pb, t and math.max(t, pt) or pt
+            end
+        end
+    end
+    -- the frame's units in the holder's (Blizzard may scale its frame)
+    local k = f:GetScale() or 1
+    if l then
+        busy = true
+        Clear(f)
+        Point(f, "BOTTOMLEFT", h, "BOTTOMLEFT", TOTEM_EDGE - l, TOTEM_EDGE - b)
+        busy = nil
+        h:SetSize((r - l + 2 * TOTEM_EDGE) * k, (t - b + 2 * TOTEM_EDGE) * k)
+    else
+        h:SetSize(def.size[1], def.size[2])
+    end
+end
+
+-- Totem bar sample: Blizzard's four empty element slots, in its own layout
+local function TotemSamples(h, def)
+    for i, src in ipairs(SampleSources(def)) do
+        local t = Sample(h, i, src)
+        t:SetSize(TOTEM_BUTTON, TOTEM_BUTTON)
+        t:SetPoint("LEFT", h, "LEFT", TOTEM_EDGE + (i - 1) * (TOTEM_BUTTON + TOTEM_GAP), 0)
+    end
+    return #TOTEM_SLOTS
+end
+
 -- Keeps a piece of Blizzard art invisible while the holder is active, even
 -- if Blizzard shows it again (its layout does); hooked once
 local artHooked = {}
@@ -525,10 +599,19 @@ local function Layout(id)
         -- Blizzard's manager of bottom frames must leave it alone
         local mgr = UIParentBottomManagedFrameContainer
         if mgr and mgr.showingFrames then mgr.showingFrames[f] = nil end
-        if def.width then LayoutStatus(h, c, f) else LayoutFrame(h, c, def, f) end
+        if def.width then
+            LayoutStatus(h, c, f)
+        elseif def.fit then
+            LayoutFit(h, def, f)
+        else
+            LayoutFrame(h, c, def, f)
+        end
+        EmptiedMouse(def, false)
         if id == "extra" then ns.ExtraArt(not c.hideArt) end
         -- a sample when the frame shows nothing now
-        if def.sample and not f:IsShown() then
+        if def.sample == "totems" and not f:IsShown() then
+            HideSamples(h, TotemSamples(h, def) + 1)
+        elseif def.sample and not f:IsShown() then
             local t = Sample(h, 1, SampleSources(def)[1])
             local k = def.sampleSize
             if k then
@@ -611,6 +694,9 @@ local function Hook(id)
         HookMethod(f, "UpdatePosition")
         HookMethod(f, "Update")
         HookMethod(f, "UpdateBarsShown") -- XP bar: Blizzard redraws its bars at their own size
+        -- totem bar: Blizzard lays its buttons out again (totems learned,
+        -- page changed): the holder fits them again
+        if def.update and type(_G[def.update]) == "function" then hooksecurefunc(def.update, Again) end
         HookMethod(EditModeManagerFrame, "UpdateBottomActionBarPositions")
         HookMethod(UIParentBottomManagedFrameContainer, "Layout")
         if type(UIParent_ManageFramePositions) == "function" then
@@ -626,6 +712,14 @@ local function CreateHolder(id)
     h:SetClampedToScreen(true)
     h.buttons = {}
     ns.CreateMover(h)
+    -- the totem menus open above the bar: it stays shown while one is open
+    -- or under the mouse
+    if id == "totem" then
+        h.keepShown = function()
+            local menu, open = MultiCastFlyoutFrame, MultiCastFlyoutFrameOpenButton
+            return (menu and menu:IsVisible()) or (open and open:IsVisible() and open:IsMouseOver()) or false
+        end
+    end
     holders[id] = h
     bars[id] = h
     Hook(id)
@@ -638,6 +732,7 @@ end
 local DEFAULT_POS = {
     pet = { point = "BOTTOM", x = 10, y = 245 },
     stance = { point = "BOTTOM", x = -281, y = 245 },
+    totem = { point = "BOTTOM", x = -281, y = 290 },
     micro = { point = "BOTTOMRIGHT", x = -340, y = 46 },
     bags = { point = "BOTTOMRIGHT", x = -230, y = 92 },
     status = { point = "BOTTOM", x = -285, y = 14 },

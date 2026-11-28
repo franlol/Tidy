@@ -220,8 +220,9 @@ local function FadeTick(_, elapsed)
     local now = GetTime()
     for h in pairs(faded) do
         local c = ns.BarConfig(h.id)
-        -- always full while unlocked or binding keys
-        if not B.locked or ns.bindMode or (h:IsVisible() and h:IsMouseOver()) then
+        -- always full while unlocked or binding keys; keepShown: a menu of
+        -- the bar open outside it (totem menus)
+        if not B.locked or ns.bindMode or (h:IsVisible() and (h:IsMouseOver() or (h.keepShown and h.keepShown()))) then
             faded[h] = now
             h:SetAlpha(c.alpha)
         elseif now - faded[h] >= c.fadeDelay then

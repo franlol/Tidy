@@ -4,11 +4,20 @@
 -- Esc leaves the mode, Delete / Backspace clears the keys of that button.
 -- Action bars 1, 3-6 and 13-15 use Blizzard's own bindings (so the keys also
 -- work without Tidy); the other bars, "click" bindings to Tidy's buttons.
--- Pet and stance buttons use Blizzard's pet / stance bindings.
+-- Pet and stance buttons use Blizzard's pet / stance bindings. The totem
+-- bar has no bindings of its own in this game: its buttons get a left click
+-- binding, the one Blizzard shows on them (each page's totem buttons are
+-- their own buttons, so each page has its own keys).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local L = ns.L
+
+-- Blizzard's totem bar buttons that cast something
+local TOTEM_BUTTONS = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }
+for i = 1, 12 do TOTEM_BUTTONS[#TOTEM_BUTTONS + 1] = "MultiCastActionButton" .. i end
+local IS_TOTEM = {}
+for _, name in ipairs(TOTEM_BUTTONS) do IS_TOTEM[name] = true end
 
 -- The binding a button uses
 local function Command(b)
@@ -18,6 +27,7 @@ local function Command(b)
     if pet then return "BONUSACTIONBUTTON" .. pet end
     local stance = name and name:match("^StanceButton(%d+)$")
     if stance then return "SHAPESHIFTBUTTON" .. stance end
+    if name and IS_TOTEM[name] then return "CLICK " .. name .. ":LeftButton" end
     return name and ("CLICK " .. name .. ":Keybind")
 end
 
@@ -119,6 +129,7 @@ local function HookButtons()
         list[#list + 1] = _G["PetActionButton" .. i]
         list[#list + 1] = _G["StanceButton" .. i]
     end
+    for _, name in ipairs(TOTEM_BUTTONS) do list[#list + 1] = _G[name] end
     for _, b in pairs(list) do
         if b and not hooked[b] then
             hooked[b] = true
