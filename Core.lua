@@ -296,6 +296,20 @@ function ns.RunOOC(key, func)
 end
 
 -------------------------------------------------------------------------------
+-- Placing Blizzard's frames
+-------------------------------------------------------------------------------
+-- Edit Mode puts its own ClearAllPoints/SetPoint on its frames: they snap
+-- and mark Edit Mode's layout as changed, so called from Tidy they leave
+-- Edit Mode with values written by Tidy (tainted). Edit Mode keeps the
+-- plain ones as ClearAllPointsBase / SetPointBase: Tidy uses those.
+function ns.ClearPoints(r)
+    if r.ClearAllPointsBase then r:ClearAllPointsBase() else r:ClearAllPoints() end
+end
+function ns.SetPointRaw(r, ...)
+    if r.SetPointBase then r:SetPointBase(...) else r:SetPoint(...) end
+end
+
+-------------------------------------------------------------------------------
 -- Loading
 -------------------------------------------------------------------------------
 -- English unless Spanish was chosen

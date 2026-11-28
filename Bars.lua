@@ -140,8 +140,8 @@ local function ShowBlizzard()
     wipe(moved)
     for f, o in pairs(kept) do
         f:SetParent(o.parent)
-        f:ClearAllPoints()
-        for _, p in ipairs(o.points) do pcall(f.SetPoint, f, unpack(p)) end
+        ns.ClearPoints(f)
+        for _, p in ipairs(o.points) do pcall(ns.SetPointRaw, f, unpack(p)) end
     end
     wipe(kept)
 end
@@ -156,8 +156,8 @@ local function HideBlizzard()
                 for i = 1, f:GetNumPoints() do points[i] = { f:GetPoint(i) } end
                 kept[f] = { parent = main, points = points }
                 f:SetParent(UIParent)
-                f:ClearAllPoints()
-                for _, p in ipairs(points) do f:SetPoint(unpack(p)) end
+                ns.ClearPoints(f)
+                for _, p in ipairs(points) do ns.SetPointRaw(f, unpack(p)) end
             end
         end
     end

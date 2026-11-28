@@ -100,17 +100,10 @@ local function Points(r)
     return list
 end
 
--- Edit Mode puts its own ClearAllPoints/SetPoint on its frames (they snap
--- and tell Edit Mode); it keeps the plain ones as ClearAllPointsBase /
--- SetPointBase. Tidy places frames with the plain ones and never writes
--- those fields: a field written by an addon taints Edit Mode when it
--- calls it.
-local function Clear(r)
-    if r.ClearAllPointsBase then r:ClearAllPointsBase() else r:ClearAllPoints() end
-end
-local function Point(r, ...)
-    if r.SetPointBase then r:SetPointBase(...) else r:SetPoint(...) end
-end
+-- Edit Mode's frames are placed with their plain methods (Core), and
+-- their fields are never written: a field written by an addon taints
+-- Edit Mode when it reads it
+local Clear, Point = ns.ClearPoints, ns.SetPointRaw
 
 local function Take(r, parent)
     if not taken[r] then
@@ -752,39 +745,20 @@ function ns.ReleaseHolder(id)
     end
     if id == "extra" then ns.ExtraArt(true) end
     GiveAll(list)
-    -- the XP bar: every size exactly as Blizzard had it, then redrawn
-    -- (the rested XP, ticks and segment marks follow the bar's width)
+    -- the XP bar: every size exactly as Blizzard had it
     if id == "status" and h.origSizes then
         for r, s in pairs(h.origSizes) do pcall(r.SetSize, r, s[1], s[2]) end
-        local f = Content(def)
-        for _, container in ipairs({ f.MainStatusTrackingBarContainer or false, f.SecondaryStatusTrackingBarContainer or false }) do
-            if container then
-                for _, bar in ipairs(container.bars or {}) do
-                    if type(bar.Update) == "function" then pcall(bar.Update, bar) end
-                end
-                if container.UpdateDividers and container.GetExpectedSegments then
-                    pcall(function() container:UpdateDividers(container:GetExpectedSegments()) end)
-                end
-            end
-        end
         h.origSizes = nil
     end
     h:Hide()
-    -- let Blizzard lay its bars out again
-    local function Call(obj, m) if obj and type(obj[m]) == "function" then pcall(obj[m], obj) end end
-    if id == "pet" then Call(PetActionBar, "UpdateGridLayout") end
-    if id == "stance" then Call(StanceBar, "UpdateGridLayout") end
     for _, e in ipairs(def.emptied or {}) do
         local art = _G[e[1]] and _G[e[1]][e[2]]
         if art then art:SetAlpha(1) end
     end
     EmptiedMouse(def, true)
-    if id == "micro" then Call(MicroMenu, "Layout") end
-    if id == "bags" then Call(BagsBar, "Layout") end
-    if id == "status" or id == "extra" or id == "vehicle" then
-        Call(EditModeManagerFrame, "UpdateBottomActionBarPositions")
-        if UIParent_ManageFramePositions then pcall(UIParent_ManageFramePositions) end
-    end
+    -- Blizzard's own layout code (Edit Mode, bar layouts) is not called
+    -- from here: run by Tidy it would leave Edit Mode tainted. Blizzard
+    -- lays everything out again on its own after a reload.
 end
 
 -- Whether Tidy's bag holder lays the bags out now
