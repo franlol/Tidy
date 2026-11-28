@@ -3,7 +3,7 @@
 -- Crops every icon to a square, removes Blizzard's round masks and frames and
 -- draws a flat border behind it (thickness, color and zoom in the options).
 -- Covers: action bars (Blizzard, Tidy and any LibActionButton bar), pet
--- and stance bars, your buffs/debuffs and item buttons (bags, bank, loot,
+-- stance and totem bars, your buffs/debuffs and item buttons (bags, bank, loot,
 -- merchant, character...). Target, focus and raid frame auras are drawn by
 -- the game's native aura containers, which give addons no icons to style.
 --
@@ -346,6 +346,51 @@ for _, prefix in ipairs({
     for i = 1, 12 do ACTION_NAMES[#ACTION_NAMES + 1] = prefix .. i end
 end
 
+-------------------------------------------------------------------------------
+-- Shaman totem bar (Blizzard's): its action buttons (three pages of four)
+-- and its call / recall buttons are action buttons with the totem bar's
+-- element frame on top (overlayTex) or around them (Highlight); under the
+-- action buttons, one slot button per element draws that frame again. With
+-- the square look those frames are hidden like the rest of the round art;
+-- the slot's empty element picture stays (it shows under an empty button).
+-------------------------------------------------------------------------------
+local TOTEM_BUTTONS = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }
+for i = 1, 12 do TOTEM_BUTTONS[#TOTEM_BUTTONS + 1] = "MultiCastActionButton" .. i end
+
+local function TotemArt(b)
+    if not b then return end
+    ActionArt(b)
+    local s = skins[b]
+    if s and not s.off then
+        Hide(s, b.overlayTex)
+        Hide(s, _G[b:GetName() .. "Highlight"])
+    end
+end
+
+-- slot frames: no icon of their own, so no skin; their alpha is kept here
+local slotHidden = {}
+local function TotemSlots()
+    for i = 1, 4 do
+        local t = _G["MultiCastSlotButton" .. i]
+        t = t and t.overlayTex
+        if t then
+            if On("actionbars") then
+                if slotHidden[t] == nil then slotHidden[t] = t:GetAlpha() end
+                if t:GetAlpha() ~= 0 then t:SetAlpha(0) end
+            elseif slotHidden[t] ~= nil then
+                t:SetAlpha(slotHidden[t])
+                slotHidden[t] = nil
+            end
+        end
+    end
+end
+
+local function SkinTotemBar()
+    if not MultiCastActionBarFrame then return end
+    for _, n in ipairs(TOTEM_BUTTONS) do TotemArt(_G[n]) end
+    TotemSlots()
+end
+
 local classicActionHook, labHooked
 local function SkinAllActionButtons()
     for _, n in ipairs(ACTION_NAMES) do
@@ -354,6 +399,7 @@ local function SkinAllActionButtons()
             if classicActionHook then ActionArt(b) else HookBlizzardAction(b) end
         end
     end
+    SkinTotemBar()
     -- any LibActionButton bar: its callback fires after each
     -- update, so its buttons are not hooked twice
     local LAB = LibStub and LibStub("LibActionButton-1.0", true)
@@ -641,6 +687,19 @@ ns.Module(function()
 
     classicActionHook = type(ActionButton_Update) == "function"
     if classicActionHook then hooksecurefunc("ActionButton_Update", ActionArt) end
+
+    -- totem bar: Blizzard redraws its buttons through these functions (and
+    -- the action buttons' own Update on action changes)
+    if MultiCastActionBarFrame then
+        for _, fn in ipairs({ "MultiCastActionButton_Update", "MultiCastSummonSpellButton_Update",
+            "MultiCastRecallSpellButton_Update" }) do
+            if type(_G[fn]) == "function" then hooksecurefunc(fn, TotemArt) end
+        end
+        for i = 1, 12 do
+            local b = _G["MultiCastActionButton" .. i]
+            if b and type(b.Update) == "function" then hooksecurefunc(b, "Update", TotemArt) end
+        end
+    end
 
     if modernPlayerAuras then
         for _, frameName in ipairs({ "BuffFrame", "DebuffFrame" }) do
