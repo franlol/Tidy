@@ -91,7 +91,7 @@ end
 -------------------------------------------------------------------------------
 -- Taking and giving back Blizzard regions
 -------------------------------------------------------------------------------
-local taken = {} -- region -> { parent, points, overrides }
+local taken = {} -- region -> { parent, points }
 local busy       -- true while Tidy itself moves things (hooks ignore it)
 
 local function Points(r)
@@ -100,25 +100,21 @@ local function Points(r)
     return list
 end
 
--- Edit Mode puts its own ClearAllPoints/SetPoint/SetScale on its frames;
--- the plain ones are used while Tidy holds the frame (and given back after)
-local OVERRIDES = { "ClearAllPoints", "SetPoint", "SetScale" }
+-- Edit Mode puts its own ClearAllPoints/SetPoint on its frames (they snap
+-- and tell Edit Mode); it keeps the plain ones as ClearAllPointsBase /
+-- SetPointBase. Tidy places frames with the plain ones and never writes
+-- those fields: a field written by an addon taints Edit Mode when it
+-- calls it.
+local function Clear(r)
+    if r.ClearAllPointsBase then r:ClearAllPointsBase() else r:ClearAllPoints() end
+end
+local function Point(r, ...)
+    if r.SetPointBase then r:SetPointBase(...) else r:SetPoint(...) end
+end
 
--- unlock: drop Edit Mode's overrides (single frames only; buttons have none,
--- and their raw SetPoint is Tidy's own hook)
-local function Take(r, parent, unlock)
+local function Take(r, parent)
     if not taken[r] then
-        local o = { parent = r:GetParent(), points = Points(r), overrides = {} }
-        if unlock then
-            for _, m in ipairs(OVERRIDES) do
-                local f = rawget(r, m)
-                if f then
-                    o.overrides[m] = f
-                    r[m] = nil
-                end
-            end
-        end
-        taken[r] = o
+        taken[r] = { parent = r:GetParent(), points = Points(r) }
     end
     if r:GetParent() ~= parent then r:SetParent(parent) end
 end
@@ -130,14 +126,13 @@ local function GiveAll(list)
     for _, r in ipairs(list) do
         local o = taken[r]
         busy = true
-        r:ClearAllPoints()
-        for _, p in ipairs(o.points) do pcall(r.SetPoint, r, unpack(p)) end
+        Clear(r)
+        for _, p in ipairs(o.points) do pcall(Point, r, unpack(p)) end
         busy = nil
     end
     for _, r in ipairs(list) do
         local o = taken[r]
         taken[r] = nil
-        for m, f in pairs(o.overrides) do r[m] = f end
         busy = true
         r:SetParent(o.parent)
         busy = nil
@@ -440,20 +435,20 @@ local function LayoutStatus(h, c, f)
         c.width = StatusWidth(f) or c.width
     end
     busy = true
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT")
-    f:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT")
+    Clear(f)
+    Point(f, "BOTTOMLEFT", h, "BOTTOMLEFT")
+    Point(f, "BOTTOMRIGHT", h, "BOTTOMRIGHT")
     if main and second then
         for _, bar in ipairs({ main, second }) do
-            Take(bar, f, true)
+            Take(bar, f)
             bar:SetClampedToScreen(false)
         end
-        main:ClearAllPoints()
-        main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT")
-        main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT")
-        second:ClearAllPoints()
-        second:SetPoint("BOTTOMLEFT", main, "TOPLEFT", 0, -6)
-        second:SetPoint("BOTTOMRIGHT", main, "TOPRIGHT", 0, -6)
+        Clear(main)
+        Point(main, "BOTTOMLEFT", f, "BOTTOMLEFT")
+        Point(main, "BOTTOMRIGHT", f, "BOTTOMRIGHT")
+        Clear(second)
+        Point(second, "BOTTOMLEFT", main, "TOPLEFT", 0, -6)
+        Point(second, "BOTTOMRIGHT", main, "TOPRIGHT", 0, -6)
         height = math.max(14, (main:GetHeight() or 0) + (second:GetHeight() or 0) - 6)
         f:SetWidth(c.width)
         ResizeContainer(main, c.width)
@@ -480,8 +475,8 @@ local function LayoutFrame(h, c, def, f)
         w, hh = def.size[1], def.size[2]
     end
     busy = true
-    f:ClearAllPoints()
-    f:SetPoint("CENTER", h, "CENTER")
+    Clear(f)
+    Point(f, "CENTER", h, "CENTER")
     busy = nil
     h:SetSize(math.max(1, w or 1), math.max(1, hh or 1))
 end
@@ -533,7 +528,7 @@ local function Layout(id)
         EmptiedMouse(def, false)
     else
         local f = Content(def)
-        Take(f, h, true)
+        Take(f, h)
         -- Blizzard's manager of bottom frames must leave it alone
         local mgr = UIParentBottomManagedFrameContainer
         if mgr and mgr.showingFrames then mgr.showingFrames[f] = nil end
