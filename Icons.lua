@@ -2,7 +2,7 @@
 -- Tidy - Square icons
 -- Crops every icon to a square, removes Blizzard's round masks and frames and
 -- draws a flat border behind it (thickness, color and zoom in the options).
--- Covers: action bars (Blizzard, Tidy and any LibActionButton bar), pet
+-- Covers: action bars (Blizzard, Tidy and any LibActionButton bar), pet,
 -- stance and totem bars, your buffs/debuffs and item buttons (bags, bank, loot,
 -- merchant, character...). Target, focus and raid frame auras are drawn by
 -- the game's native aura containers, which give addons no icons to style.
