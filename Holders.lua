@@ -155,6 +155,12 @@ end
 -------------------------------------------------------------------------------
 local holders = {} -- [id] = holder (also in ns.bars, for moving/snapping)
 
+-- Holders are secure frames: in combat their size waits for combat to end
+-- (what they hold is still placed right away)
+local function SizeHolder(h, w, hh)
+    ns.RunOOC("size" .. h.id, function() h:SetSize(w, hh) end)
+end
+
 local function GroupButtons(def)
     local list = {}
     for _, name in ipairs(def.group) do
@@ -376,9 +382,9 @@ local function LayoutGroup(h, c, def)
             t:SetPoint("TOPLEFT", h, "TOPLEFT", col * (w + pad), -r * (hh + pad))
         end
         n = #sources
-        h:SetSize(math.max(1, scols * w + (scols - 1) * pad), math.max(1, srows * hh + (srows - 1) * pad))
+        SizeHolder(h, math.max(1, scols * w + (scols - 1) * pad), math.max(1, srows * hh + (srows - 1) * pad))
     else
-        h:SetSize(math.max(1, totalW), math.max(1, totalH))
+        SizeHolder(h, math.max(1, totalW), math.max(1, totalH))
         -- samples on the slots that show nothing now (pet bar without a pet)
         if #sources > 0 then
             for _, b in ipairs(shown) do
@@ -476,7 +482,7 @@ local function LayoutStatus(h, c, f)
         ResizeContainer(second, c.width)
     end
     busy = nil
-    h:SetSize(c.width, height)
+    SizeHolder(h, c.width, height)
 end
 
 -- Extra button / zone ability: the decorative frame around the button
@@ -499,7 +505,7 @@ local function LayoutFrame(h, c, def, f)
     Clear(f)
     Point(f, "CENTER", h, "CENTER")
     busy = nil
-    h:SetSize(math.max(1, w or 1), math.max(1, hh or 1))
+    SizeHolder(h, math.max(1, w or 1), math.max(1, hh or 1))
 end
 
 -- A frame bigger than what it shows (totem bar: 230 px wide whatever
@@ -532,9 +538,9 @@ local function LayoutFit(h, def, f)
         Clear(f)
         Point(f, "BOTTOMLEFT", h, "BOTTOMLEFT", TOTEM_EDGE - l, TOTEM_EDGE - b)
         busy = nil
-        h:SetSize((r - l + 2 * TOTEM_EDGE) * k, (t - b + 2 * TOTEM_EDGE) * k)
+        SizeHolder(h, (r - l + 2 * TOTEM_EDGE) * k, (t - b + 2 * TOTEM_EDGE) * k)
     else
-        h:SetSize(def.size[1], def.size[2])
+        SizeHolder(h, def.size[1], def.size[2])
     end
 end
 
