@@ -48,6 +48,9 @@ ns.translations.esES = {
         "Un perfil guarda todos los ajustes. Varios personajes pueden compartirlo.",
     ["Profile in use"] = "Perfil en uso",
     ["New profile"] = "Nuevo perfil",
+    ["Profile per spec"] = "Perfil por especialización",
+    ["Primary spec"] = "Especialización principal",
+    ["Secondary spec"] = "Especialización secundaria",
     ["Type a name, press Enter. Starts with default settings."] =
         "Escribe un nombre y pulsa Intro. Empieza con los ajustes por defecto.",
     ["Copy and reset"] = "Copiar y restablecer",

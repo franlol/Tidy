@@ -869,6 +869,20 @@ local function BuildProfiles(container)
         L["One profile holds every setting. Several characters can share it."]))
     card:Add(UI.Dropdown(card, L["Profile in use"], function() return ProfileList(false) end,
         function() return ns.profileName end, function(v) ns.UseProfile(v) UI.RefreshAll() end))
+    card:Add(UI.Check(card, L["Profile per spec"], ns.SpecProfilesOn, function(v)
+        ns.SetSpecProfiles(v)
+        UI.RefreshAll()
+    end))
+    local specRows = { { 1, L["Primary spec"] }, { 2, L["Secondary spec"] } }
+    for _, s in ipairs(specRows) do
+        local group = s[1]
+        card:Add(UI.Dropdown(card, s[2], function() return ProfileList(false) end,
+            function() return ns.SpecProfile(group) or ns.profileName end,
+            function(v) ns.SetSpecProfile(group, v) UI.RefreshAll() end,
+            { sub = true, enableIf = function()
+                return ns.SpecProfilesOn() and (group == 1 or ns.HasDualSpec())
+            end }))
+    end
     local newName = { text = "" }
     card:Add(UI.Input(card, L["New profile"], function() return newName.text end, function(v)
         v = strtrim(v or "")
@@ -975,6 +989,7 @@ local function Build()
     ns.OnBindMode = function() UI.RefreshAll() end
     ns.OnBarsLocked = function() UI.RefreshAll() end
     ns.OnBarMoved = function() UI.RefreshAll() end
+    ns.OnProfileChanged = function() UI.RefreshAll() end
     win:Select("general")
 end
 
