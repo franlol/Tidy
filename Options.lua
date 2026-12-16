@@ -23,6 +23,7 @@ UI.OnChange = function() UI.RefreshAll() end
 UI.Translate(L)
 
 local win
+local Build   -- builds it (below)
 -- Icons settings its Defaults keeps: the places, and the button states
 -- (they are set in Buttons > States, which has its own Defaults)
 local KEEP_ICONS = { "enabled", "actionbars", "playerAuras", "items", "micro",
@@ -122,20 +123,7 @@ local function BuildGeneral(container)
         get = function() return ns.db.language or "enUS" end,
         set = function(v)
             ns.SetLanguagePref(v)
-            -- the window is built again in the new language, on the same page
-            -- (the old window and every control in it are forgotten: they
-            -- would keep refreshing and answering for the new one)
-            local page = win.current
-            local point, _, relPoint, x, y = win:GetPoint(1)
-            win:Hide()
-            win = nil
-            wipe(UI.widgets)
-            wipe(UI.pages)
-            ns.ToggleOptions()
-            -- in the same place on screen
-            win:ClearAllPoints()
-            win:SetPoint(point, UIParent, relPoint, x, y)
-            win:Select(page)
+            UI.Rebuild(win, Build)
         end,
     } })
 end
@@ -903,7 +891,7 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
-local function Build()
+function Build()
     win = UI.Window({ name = "TidyOptions", title = "Tidy", version = ns.version,
         logo = "Interface\\AddOns\\Tidy\\Media\\Icon",
         width = 680, height = 520, navWidth = 110 })
@@ -941,6 +929,7 @@ local function Build()
     ns.OnBarMoved = function() UI.RefreshAll() end
     ns.OnProfileChanged = function() UI.RefreshAll() end
     win:Select("general")
+    return win
 end
 
 function ns.ToggleOptions()
