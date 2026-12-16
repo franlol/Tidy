@@ -173,129 +173,19 @@ end
 -------------------------------------------------------------------------------
 -- Profiles
 -------------------------------------------------------------------------------
--- Forever: characters have a surname and can share the first name, so it is
--- part of the key
-local function CharKey()
-    local name, surname = UnitName("player")
-    if surname and surname ~= "" then name = name .. " " .. surname end
-    return (name or "?") .. " - " .. (GetRealmName() or "?")
-end
-
-local DEFAULT = "Default"
-
--- Dual spec: 1 = primary, 2 = secondary
-local function SpecGroup()
-    local g = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
-        and C_SpecializationInfo.GetActiveSpecGroup()
-    return g == 2 and 2 or 1
-end
-ns.SpecGroup = SpecGroup
-
--- Whether the character has a secondary spec
-function ns.HasDualSpec()
-    return GetNumSpecGroups and (GetNumSpecGroups() or 1) > 1 or false
-end
-
--- The profile this character should use now: the active spec's one when
--- "profile per spec" is on (specOf[char] exists), otherwise profileOf
-local function ChosenProfile()
-    local db = ns.db
-    local specs = db.specOf[ns.charKey]
-    return specs and specs[SpecGroup()] or db.profileOf[ns.charKey] or DEFAULT
-end
-
--- Makes name the profile in use (created if it does not exist)
-local function Load(name)
-    local db = ns.db
-    if not db.profiles[name] then db.profiles[name] = {} end
-    ns.profileName = name
-    ns.P = db.profiles[name]
-    FillProfile(ns.P)
-end
-
--- Loads name and remembers it: for the active spec when profiles go by spec
-local function SetProfile(name)
-    local specs = ns.db.specOf[ns.charKey]
-    if specs then specs[SpecGroup()] = name else ns.db.profileOf[ns.charKey] = name end
-    Load(name)
-end
-
-local function Switched()
-    ApplyAll()
-    if ns.OnProfileChanged then ns.OnProfileChanged() end
-end
-
--- Switches this character to another profile (created if it does not exist)
-function ns.UseProfile(name)
-    SetProfile(name)
-    ApplyAll()
-end
-
--- Profile per spec: on, each spec starts with the profile in use (nothing
--- changes until one is picked); off, the profile in use stays
-function ns.SpecProfilesOn()
-    return ns.db.specOf[ns.charKey] ~= nil
-end
-
-function ns.SetSpecProfiles(on)
-    local db = ns.db
-    if on then
-        db.specOf[ns.charKey] = { ns.profileName, ns.profileName }
-    else
-        db.specOf[ns.charKey] = nil
-        db.profileOf[ns.charKey] = ns.profileName
-    end
-end
-
-function ns.SpecProfile(group)
-    local specs = ns.db.specOf[ns.charKey]
-    return specs and specs[group]
-end
-
-function ns.SetSpecProfile(group, name)
-    local specs = ns.db.specOf[ns.charKey]
-    if not specs then return end
-    specs[group] = name
-    if group == SpecGroup() and name ~= ns.profileName then
-        Load(name)
-        ApplyAll()
-    end
-end
-
--- After a spec change (or once spec data is there at login)
-local function FollowSpec()
-    if not ns.P or not ns.SpecProfilesOn() then return end
-    local name = ChosenProfile()
-    if name ~= ns.profileName then
-        Load(name)
-        Switched()
-    end
-end
-
--- Copies another profile into the one in use
-function ns.CopyProfile(from)
-    local src = ns.db.profiles[from]
-    if not src or from == ns.profileName then return end
-    ns.ReplaceProfile(Copy(src))
-end
-
-function ns.DeleteProfile(name)
-    if name == ns.profileName then return end
-    ns.db.profiles[name] = nil
-    for char, p in pairs(ns.db.profileOf) do
-        if p == name then ns.db.profileOf[char] = nil end
-    end
-    for _, specs in pairs(ns.db.specOf) do
-        for group, p in pairs(specs) do
-            if p == name then specs[group] = DEFAULT end
-        end
-    end
-end
-
-function ns.ResetProfile()
-    wipe(ns.P)
-    FillProfile(ns.P)
-    ApplyAll()
+-- LibFlatyUI's store (ns.profiles); ns.P is the one in use. A character can
+-- have a profile per spec (dual spec): the store follows spec changes.
+local function LoadProfiles()
+    ns.profiles = LibStub("LibFlatyUI-1.0").Profiles(ns.db, {
+        bySpec = true,
+        complete = FillProfile,
+        loaded = function(p, name) ns.P, ns.profileName = p, name end,
+        apply = function()
+            ApplyAll()
+            if ns.OnProfileChanged then ns.OnProfileChanged() end
+        end,
+    })
+    ns.charKey = ns.profiles.key
 end
 
 -- One module of the profile back to its defaults
@@ -304,24 +194,6 @@ function ns.ResetModule(key)
     local t = ns.P[key]
     wipe(t)
     for k, v in pairs(Copy(ns.defaults[key])) do t[k] = v end
-end
-
-function ns.ProfileNames()
-    local list = {}
-    for name in pairs(ns.db.profiles) do list[#list + 1] = name end
-    table.sort(list)
-    return list
-end
-
--------------------------------------------------------------------------------
--- Import: a profile read from text (plain data, LibFlatyUI's reader)
--- replaces every setting of the profile in use
--------------------------------------------------------------------------------
-function ns.ReplaceProfile(data)
-    wipe(ns.P)
-    for k, v in pairs(data) do ns.P[k] = v end
-    FillProfile(ns.P)
-    ApplyAll()
 end
 
 -------------------------------------------------------------------------------
@@ -362,8 +234,6 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-ev:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 ev:SetScript("OnEvent", function(self, event, name)
     if event == "ADDON_LOADED" then
         if name ~= ADDON then return end
@@ -373,16 +243,8 @@ ev:SetScript("OnEvent", function(self, event, name)
         Fill(ns.db, ACCOUNT)
         ApplyLanguage()
     elseif event == "PLAYER_LOGIN" then
-        local db = ns.db
-        db.profiles = db.profiles or {}
-        db.profileOf = db.profileOf or {}
-        db.specOf = db.specOf or {}
-        ns.charKey = CharKey()
-        Load(ChosenProfile())
+        LoadProfiles()
         for _, m in ipairs(ns.modules) do m.start() end
-    elseif event == "PLAYER_ENTERING_WORLD" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
-        -- at login the spec may not be known yet: checked again here
-        FollowSpec()
     elseif event == "PLAYER_REGEN_ENABLED" then
         local list = order
         order = {}

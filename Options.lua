@@ -841,39 +841,12 @@ end
 -------------------------------------------------------------------------------
 -- Profiles
 -------------------------------------------------------------------------------
-local function ProfileChoices()
-    local out = {}
-    for _, name in ipairs(ns.ProfileNames()) do out[#out + 1] = { name, name } end
-    return out
-end
-
 local function BuildProfiles(container)
     local page = UI.Page(container, 2)
 
     UI.ProfileCards(page, {
-        names = ns.ProfileNames,
-        current = function() return ns.profileName end,
-        use = ns.UseProfile,
-        copy = ns.CopyProfile,
-        reset = ns.ResetProfile,
-        delete = ns.DeleteProfile,
-        rows = function(card)
-            card:Add(UI.Check(card, L["Profile per spec"], ns.SpecProfilesOn, function(v)
-                ns.SetSpecProfiles(v)
-                UI.RefreshAll()
-            end))
-            local specRows = { { 1, L["Primary spec"] }, { 2, L["Secondary spec"] } }
-            for _, s in ipairs(specRows) do
-                local group = s[1]
-                card:Add(UI.Dropdown(card, s[2], ProfileChoices,
-                    function() return ns.SpecProfile(group) or ns.profileName end,
-                    function(v) ns.SetSpecProfile(group, v) UI.RefreshAll() end,
-                    { sub = true, enableIf = function()
-                        return ns.SpecProfilesOn() and (group == 1 or ns.HasDualSpec())
-                    end }))
-            end
-        end,
-        share = { tag = "TIDY1", name = "Tidy", get = function() return ns.P end, set = ns.ReplaceProfile },
+        store = ns.profiles,
+        share = { tag = "TIDY1", name = "Tidy" },
     })
 
     -- presets are actions: one button each, asking to confirm
