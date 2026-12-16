@@ -17,6 +17,7 @@ local _, ns = ...
 local L = ns.L
 
 local UI = LibStub("LibFlatyUI-1.0"):New({ accent = { 0.44, 0.76, 1 } })
+ns.UI = UI
 UI.OnChange = function() UI.RefreshAll() end
 -- texts the library shows on its own, in the active language
 UI.Translate(L)
@@ -117,11 +118,9 @@ local function BuildGeneral(container)
         function(v) ns.P.bars.snap = v end, { enableIf = active,
             tip = L["Bars stick to other bars, the screen center and the screen edges."] }))
 
-    local misc = page:Add(2, UI.Card(page.content, L["Addon"]))
-    misc:Add(UI.Check(misc, L["Minimap button"], function() return not ns.db.minimap.hide end,
-        function(v) ns.db.minimap.hide = not v ns.UpdateMinimapButton() end))
-    misc:Add(UI.Segmented(misc, L["Language"], { { "enUS", "English" }, { "esES", "Español" } },
-        function() return ns.db.language or "enUS" end, function(v)
+    UI.AddonCard(page, 2, { minimap = ns.minimapButton, language = {
+        get = function() return ns.db.language or "enUS" end,
+        set = function(v)
             ns.SetLanguagePref(v)
             -- the window is built again in the new language, on the same page
             -- (the old window and every control in it are forgotten: they
@@ -137,7 +136,8 @@ local function BuildGeneral(container)
             win:ClearAllPoints()
             win:SetPoint(point, UIParent, relPoint, x, y)
             win:Select(page)
-        end))
+        end,
+    } })
 end
 
 -------------------------------------------------------------------------------
