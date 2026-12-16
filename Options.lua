@@ -924,10 +924,12 @@ local function Build()
             UI.SetEnabled(self, ns.barsActive and true or false)
         end
     end
-    win:AddNav("general", L["General"], BuildGeneral)
+    win:AddSection(L["BARS"])
     win:AddNav("bars", L["Bars"], BuildBars, active)
     win:AddNav("buttons", L["Buttons"], BuildButtons)
     win:AddNav("icons", L["Icons"], BuildIcons, function() return ns.P.icons.enabled end)
+    win:AddSection(L["SETTINGS"])
+    win:AddNav("general", L["General"], BuildGeneral)
     win:AddNav("profiles", L["Profiles"], BuildProfiles)
     UI.OnRefresh = function()
         win:SetSubtitle((L["Profile: %s"]):format(ns.profileName or ""))
