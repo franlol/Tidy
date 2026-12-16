@@ -44,15 +44,11 @@ ns.translations.esES = {
     ["Profiles"] = "Perfiles",
     ["Profile: %s"] = "Perfil: %s",
     ["This character"] = "Este personaje",
-    ["One profile holds every setting. Several characters can share it."] =
-        "Un perfil guarda todos los ajustes. Varios personajes pueden compartirlo.",
     ["Profile in use"] = "Perfil en uso",
     ["New profile"] = "Nuevo perfil",
     ["Profile per spec"] = "Perfil por especialización",
     ["Primary spec"] = "Especialización principal",
     ["Secondary spec"] = "Especialización secundaria",
-    ["Type a name, press Enter. Starts with default settings."] =
-        "Escribe un nombre y pulsa Intro. Empieza con los ajustes por defecto.",
     ["Copy and reset"] = "Copiar y restablecer",
     ["Copy from"] = "Copiar de",
     ["Copy into this profile"] = "Copiar en este perfil",
@@ -69,9 +65,8 @@ ns.translations.esES = {
     ["Import"] = "Importar",
     ["Copied to the box: press Ctrl+C."] = "Copiado en el cuadro: pulsa Ctrl+C.",
     ["This replaces every setting of the profile in use. Continue?"] =
-        "Esto reemplaza todos los ajustes del perfil en uso. ¿Continuar?",
+        "Esto sustituye toda la configuración del perfil en uso. ¿Continuar?",
     ["Profile imported."] = "Perfil importado.",
-    ["This is not a Tidy profile."] = "Esto no es un perfil de Tidy.",
     ["The text is damaged."] = "El texto está dañado.",
 
     -- General
@@ -335,5 +330,11 @@ ns.translations.esES = {
         "Restablece todos los ajustes de esta pestaña.",
     ["Resets the look. Where is kept."] =
         "Restablece el aspecto. Dónde se mantiene.",
+    -- LibFlatyUI texts
+    ["Each character uses one profile. Several characters can share it."] = "Cada personaje usa un perfil. Varios personajes pueden compartirlo.",
+    ["Type a name and press Enter: a new profile with the default settings."] = "Escribe un nombre y pulsa Intro: un perfil nuevo con la configuración por defecto.",
+    ["Press a key"] = "Pulsa una tecla",
+    ["Not bound"] = "Sin asignar",
+    ["This is not a %s profile."] = "Esto no es un perfil de %s.",
 }
 ns.translations.esMX = ns.translations.esES

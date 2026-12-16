@@ -18,9 +18,8 @@ local L = ns.L
 
 local UI = LibStub("LibFlatyUI-1.0"):New({ accent = { 0.44, 0.76, 1 } })
 UI.OnChange = function() UI.RefreshAll() end
-local STRINGS = { confirm = "Click again to confirm", search = "Search...", accept = "Accept", cancel = "Cancel",
-    reset = "Reset" }
-UI.strings = setmetatable({}, { __index = function(_, key) return L[STRINGS[key]] end })
+-- texts the library shows on its own, in the active language
+UI.Translate(L)
 
 local win
 -- Icons settings its Defaults keeps: the places, and the button states
@@ -854,94 +853,43 @@ end
 -------------------------------------------------------------------------------
 -- Profiles
 -------------------------------------------------------------------------------
-local function ProfileList(excludeCurrent)
+local function ProfileChoices()
     local out = {}
-    for _, name in ipairs(ns.ProfileNames()) do
-        if not (excludeCurrent and name == ns.profileName) then out[#out + 1] = { name, name } end
-    end
+    for _, name in ipairs(ns.ProfileNames()) do out[#out + 1] = { name, name } end
     return out
 end
 
 local function BuildProfiles(container)
     local page = UI.Page(container, 2)
 
-    local card = page:Add(1, UI.Card(page.content, L["This character"],
-        L["One profile holds every setting. Several characters can share it."]))
-    card:Add(UI.Dropdown(card, L["Profile in use"], function() return ProfileList(false) end,
-        function() return ns.profileName end, function(v) ns.UseProfile(v) UI.RefreshAll() end))
-    card:Add(UI.Check(card, L["Profile per spec"], ns.SpecProfilesOn, function(v)
-        ns.SetSpecProfiles(v)
-        UI.RefreshAll()
-    end))
-    local specRows = { { 1, L["Primary spec"] }, { 2, L["Secondary spec"] } }
-    for _, s in ipairs(specRows) do
-        local group = s[1]
-        card:Add(UI.Dropdown(card, s[2], function() return ProfileList(false) end,
-            function() return ns.SpecProfile(group) or ns.profileName end,
-            function(v) ns.SetSpecProfile(group, v) UI.RefreshAll() end,
-            { sub = true, enableIf = function()
-                return ns.SpecProfilesOn() and (group == 1 or ns.HasDualSpec())
-            end }))
-    end
-    local newName = { text = "" }
-    card:Add(UI.Input(card, L["New profile"], function() return newName.text end, function(v)
-        v = strtrim(v or "")
-        if v == "" then return end
-        ns.UseProfile(v)
-        newName.text = ""
-        UI.RefreshAll()
-    end, { tip = L["Type a name, press Enter. Starts with default settings."] }))
-
-    -- actions, no pick-then-apply: the button lists the other profiles, the
-    -- one picked is confirmed in a dialog (it replaces or removes a lot)
-    card = page:Add(1, UI.Card(page.content, L["Copy and reset"]))
-    local function HasOthers() return #ProfileList(true) > 0 end
-    card:Add(UI.Buttons(card, {
-        { L["Copy from"] .. "...", function(self)
-            UI.Menu(self, ProfileList(true), function(name)
-                UI.Dialog(L["This replaces every setting of the profile in use. Continue?"], L["Copy"], function()
-                    ns.CopyProfile(name)
-                    UI.RefreshAll()
-                end)
-            end)
-        end },
-    }, { enableIf = HasOthers }))
-    card:Add(UI.Buttons(card, {
-        { L["Reset this profile"], function() ns.ResetProfile() UI.RefreshAll() end, "danger", confirm = true },
-    }))
-    card:Add(UI.Buttons(card, {
-        { L["Delete profile"] .. "...", function(self)
-            UI.Menu(self, ProfileList(true), function(name)
-                UI.Dialog(L["Delete the profile \"%s\"?"]:format(name), L["Delete"], function()
-                    ns.DeleteProfile(name)
-                    UI.RefreshAll()
-                end)
-            end)
-        end, "danger" },
-    }, { enableIf = HasOthers }))
-
-    card = page:Add(2, UI.Card(page.content, L["Share"], L["Export this profile as text, or paste one to import it."]))
-    local box = card:Add(UI.CodeBox(card, 160))
-    -- the message line is always there (empty or not): no layout jumps
-    local status = card:Add(UI.Note(card, " "))
-    card:Add(UI.Buttons(card, {
-        { L["Export"], function()
-            box.edit:SetText(ns.ExportProfile())
-            box.edit:SetFocus()
-            box.edit:HighlightText()
-            status.text:SetText(L["Copied to the box: press Ctrl+C."])
-        end, "accent" },
-        { L["Import"], function()
-            UI.Dialog(L["This replaces every setting of the profile in use. Continue?"], L["Import"], function()
-                local ok, err = ns.ImportProfile(box.edit:GetText())
-                status.text:SetText(ok and ("|cff6bd66b" .. L["Profile imported."] .. "|r") or ("|cffff6b61" .. err .. "|r"))
+    UI.ProfileCards(page, {
+        names = ns.ProfileNames,
+        current = function() return ns.profileName end,
+        use = ns.UseProfile,
+        copy = ns.CopyProfile,
+        reset = ns.ResetProfile,
+        delete = ns.DeleteProfile,
+        rows = function(card)
+            card:Add(UI.Check(card, L["Profile per spec"], ns.SpecProfilesOn, function(v)
+                ns.SetSpecProfiles(v)
                 UI.RefreshAll()
-            end)
-        end },
-    }))
+            end))
+            local specRows = { { 1, L["Primary spec"] }, { 2, L["Secondary spec"] } }
+            for _, s in ipairs(specRows) do
+                local group = s[1]
+                card:Add(UI.Dropdown(card, s[2], ProfileChoices,
+                    function() return ns.SpecProfile(group) or ns.profileName end,
+                    function(v) ns.SetSpecProfile(group, v) UI.RefreshAll() end,
+                    { sub = true, enableIf = function()
+                        return ns.SpecProfilesOn() and (group == 1 or ns.HasDualSpec())
+                    end }))
+            end
+        end,
+        share = { tag = "TIDY1", name = "Tidy", get = function() return ns.P end, set = ns.ReplaceProfile },
+    })
 
     -- presets are actions: one button each, asking to confirm
-    card = page:Add(2, UI.Card(page.content, L["Presets"],
+    local card = page:Add(2, UI.Card(page.content, L["Presets"],
         L["Sets position, rows, padding and scale of bars 1 and 3-6. Nothing else changes."]))
     -- three buttons in a row: the full "Click again to confirm" does not fit
     local sure = L["Sure?"]

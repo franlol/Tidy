@@ -47,7 +47,7 @@ Each look tab: list on the left (check = on/off, swatch = color), the picked one
 
 ## Profiles
 24. New profile → defaults; switch back → your setup. Copy, reset, delete.
-25. Export → Import the same text: nothing changes.
+25. Export → Import the same text: nothing changes. A wrong or damaged text shows a red message and asks nothing.
 
 ## Combat
 26. Change a bar setting in combat: it applies when combat ends, no errors.
